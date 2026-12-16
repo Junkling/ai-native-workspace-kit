@@ -126,7 +126,8 @@ def install(home: str | None) -> list[str]:
     if warn:
         report.append("주의: " + warn)
     report.append("다음: Codex 를 새로 시작하고 /hooks 에서 collab-ws 훅을 검토·신뢰한다. "
-                  "스킬은 $collab-sync, $collab-start, $collab-mr, $collab-decide, $collab-handoff, $collab-adopt")
+                  "스킬은 $collab-sync, $collab-start, $collab-mr, $collab-decide, $collab-handoff, "
+                  "$collab-add, $collab-adopt")
     return report
 
 

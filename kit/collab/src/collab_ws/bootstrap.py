@@ -269,7 +269,7 @@ def manifest_from_scan(result: dict, name: str, kit: str | None = None) -> str:
     lines = [
         "# 워크스페이스 매니페스트 — `./ws sync` 가 아래 모듈을 이 폴더 안에 받는다.",
         f"# `ws init` 이 {result['scanned']} 스캔으로 만든 초안이다. role 과 uses 를 확인하고 고친다.",
-        "# status: active · merging · planned(저장소 없음) · archived",
+        "# status: active · incoming(합류 중, `ws add`) · merging · planned(저장소 없음) · archived",
         "",
         "[workspace]",
         f'name = "{name}"',

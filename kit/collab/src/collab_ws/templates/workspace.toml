@@ -1,5 +1,5 @@
 # 워크스페이스 매니페스트 — `./ws sync` 가 아래 모듈을 이 폴더 안에 같은 이름으로 받는다.
-# status: active · merging · planned(저장소 없음) · archived
+# status: active · incoming(합류 중, `ws add`) · merging · planned(저장소 없음) · archived
 # uses  : 이 모듈이 읽어야 하는 다른 모듈 (`./ws link`)
 
 [workspace]
