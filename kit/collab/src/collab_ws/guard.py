@@ -80,7 +80,8 @@ def unignored_modules(root: Path) -> list[str]:
         return []
     out = []
     for rel in module_dirs(root):
-        r = subprocess.run(["git", "-C", str(root), "check-ignore", "-q", "--no-index", rel + "/"], capture_output=True, timeout=5)
+        cmd = ["git", "-C", str(root), "check-ignore", "-q", "--no-index", rel + "/"]
+        r = subprocess.run(cmd, capture_output=True, timeout=5)
         if r.returncode != 0:
             out.append(rel)
     return out
