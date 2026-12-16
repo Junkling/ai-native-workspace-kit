@@ -1,0 +1,12 @@
+{
+  "name": "workspace-kit",
+  "owner": { "name": "Junkling" },
+  "metadata": { "description": "여러 저장소를 하나의 워크스페이스로 묶어 결정·현황·인계를 git 으로 공유하는 Claude Code 협업 키트" },
+  "plugins": [
+    {
+      "name": "collab",
+      "source": "./kit/collab",
+      "description": "workspace.toml 로 모듈을 맞추고(ws), 결정 기록·현황·세션 인계를 같은 형식으로 남기는 스킬과 SessionStart 요약"
+    }
+  ]
+}

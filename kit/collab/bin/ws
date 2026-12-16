@@ -1,0 +1,24 @@
+#!/bin/sh
+# collab 플러그인이 켜져 있으면 Claude Code 의 Bash 에서 `ws` 로 부를 수 있다. 플러그인 안의 패키지 소스를 그대로 쓴다.
+# Python 3.11+ 고르기 (macOS 기본 python3 는 3.9 일 수 있다). 없으면 uv 가 받아 쓴다
+pick_python() {
+  for p in python3.13 python3.12 python3.11 python3 python; do
+    command -v "$p" >/dev/null 2>&1 || continue
+    if "$p" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' 2>/dev/null; then
+      echo "$p"; return 0
+    fi
+  done
+  return 1
+}
+run_module() {  # $1 = PYTHONPATH 에 넣을 폴더, 나머지 = 인자
+  src="$1"; shift
+  if py="$(pick_python)"; then
+    PYTHONPATH="$src${PYTHONPATH:+:$PYTHONPATH}" exec "$py" -m collab_ws "$@"
+  elif command -v uv >/dev/null 2>&1; then
+    PYTHONPATH="$src${PYTHONPATH:+:$PYTHONPATH}" exec uv run -q --no-project --python 3.12 python -m collab_ws "$@"
+  fi
+  echo "ws: Python 3.11 이상이 필요합니다 (또는 uv 를 설치하면 자동으로 받습니다: https://docs.astral.sh/uv/)" >&2
+  exit 1
+}
+root="$(cd "$(dirname "$0")/.." && pwd)"
+run_module "$root/src" "$@"

@@ -1,0 +1,7 @@
+# 모듈은 각자의 저장소다 (workspace.toml). 아래에 /<module>/ 을 모듈마다 적는다
+
+.DS_Store
+.claude/settings.local.json
+__pycache__/
+.env
+secrets/

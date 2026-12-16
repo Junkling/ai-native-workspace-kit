@@ -1,0 +1,26 @@
+[project]
+name = "collab-ws"
+dynamic = ["version"]
+description = "Multi-repo workspace tool: module manifest and lock, branch/review-request rules, plan drift, GitHub/GitLab helpers (ws)"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []  # 표준 라이브러리만
+
+[project.scripts]
+collab-ws = "collab_ws.cli:main"
+ws = "collab_ws.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "src/collab_ws/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/collab_ws"]
+
+# 플러그인 원본(스킬·에이전트)도 패키지에 넣어 `collab-ws codex install` 이 설치된 패키지에서도 동작하게 한다
+[tool.hatch.build.targets.wheel.force-include]
+"skills" = "collab_ws/_plugin/skills"
+"agents" = "collab_ws/_plugin/agents"

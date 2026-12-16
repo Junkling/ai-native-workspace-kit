@@ -1,0 +1,96 @@
+# 워크스페이스 매니페스트 — `./ws sync` 가 아래 모듈을 이 폴더 안에 같은 이름으로 받는다.
+# status: active · merging · planned(저장소 없음) · archived
+# uses  : 이 모듈이 읽어야 하는 다른 모듈 (`./ws link`)
+
+[workspace]
+name = "{{project}}"
+# host = "gitlab"   # github | gitlab. 원격 주소로 구분되지 않는 자체 호스팅이면 적는다 (모듈별 host 도 가능)
+decisions = "decisions"
+status = "status.md"
+
+[modules.example-api]
+url = "https://git.example.com/group/example-api.git"
+branch = "main"
+status = "active"
+role = "한 줄 역할"
+uses = ["example-web"]
+
+[modules.example-web]
+url = "https://git.example.com/group/example-web.git"
+branch = "main"
+status = "active"
+role = "한 줄 역할"
+uses = ["example-api"]
+
+# 링크 모듈: git 밖의 결과물(Figma, Notion, 드라이브 …). 받지 않고 주소와 읽을 MCP 서버만 둔다.
+# 리뷰 요청은 워크스페이스 저장소에 올린다(링크·근거·결정 변경). work: code · design · doc
+# [modules.example-design]
+# kind = "link"
+# work = "design"
+# links = ["https://www.figma.com/design/<파일키>/<이름>"]
+# mcp = "figma"          # 클라이언트에 연결된 MCP 서버 이름
+# mcp_hint = "바뀐 페이지는 get_metadata, 근거 이미지는 get_screenshot"
+# owners = ["host-username"]
+# role = "한 줄 역할"
+# review = ["design-checklist", "a11y"]   # 없으면 work 의 기본값 (code: lint·test, design: design-checklist·a11y, doc: doc-review)
+
+# 이슈를 어디서 관리하나 (선택). /collab:start 가 이슈를 읽고 만들 때 쓴다
+# [workspace.issues]
+# tracker = "gitlab"     # gitlab · github · linear · jira …
+# mcp = "linear"         # 호스트 CLI 대신 MCP 로 다룰 때
+
+# 검증 단계를 덮어쓰거나 새로 만든다 (`ws review <모듈>` 이 보여 준다)
+# [checks.design-checklist]
+# items = ["우리 팀 항목 …"]
+# [checks.visual-regression]
+# title = "시각 회귀"
+# run = "npm run test:visual"
+
+# ws drift 에 신호를 더한다. 승인 규칙 when 에 kind 를 그대로 쓴다
+# [[drift.signals]]
+# kind = "design-token"
+# paths = ["*/tokens/**", "design-system/**/*.json"]
+
+# ── 팀과 승인 ─────────────────────────────────────────────────────────
+# 리뷰 요청(PR/MR)을 올릴 때 /collab:mr 이 아래 사람 중에서 승인자를 고르게 한다(복수 선택). 키는 Git 호스트(GitHub/GitLab) 사용자명.
+# 규칙은 추천만 한다. 최종 선택은 올리는 사람이 하고, 리뷰 요청에 리뷰어와 승인 체크리스트로 남는다.
+#
+# [team.members.gitlab-username]
+# name = "표시 이름"
+# roles = ["be"]
+
+[team.roles]
+planning = "기획 (요구사항·이터레이션 목표·결정)"
+design = "디자인"
+fe = "프론트엔드"
+be = "백엔드 (API·데이터 모델·계약)"
+infra = "인프라 (배포·마이그레이션·환경 변수)"
+data = "지식·데이터 (수집 범위·온톨로지·추출 품질)"
+
+[team.members]
+# 아직 비어 있다. 팀원을 위 형식으로 적는다.
+
+[approvals]
+minimum = 1  # 작성자가 아닌 승인자 최소 인원
+
+# when: contract · decision · planning · migration · deploy · env · guide · docs · module:<이름> · path:<모듈/글롭>
+#       · work:<code|design|doc> · [[drift.signals]] 의 kind
+[[approvals.rules]]
+when = ["planning", "decision"]
+roles = ["planning"]
+
+[[approvals.rules]]
+when = ["contract"]
+roles = ["be"]
+
+[[approvals.rules]]
+when = ["deploy", "migration", "env"]
+roles = ["infra"]
+
+[[approvals.rules]]
+when = ["module:<이름>", "path:<모듈>/<경로 글롭>"]
+roles = ["data"]
+
+[[approvals.rules]]
+when = ["work:design"]
+roles = ["design"]

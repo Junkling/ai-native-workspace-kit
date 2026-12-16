@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "workspace": {
+      "command": "${CLAUDE_PLUGIN_ROOT}/bin/ws",
+      "args": ["mcp"]
+    }
+  }
+}
