@@ -39,6 +39,7 @@ Fix what the user agrees to on the same branch. This self-review is not an appro
   - differs from a **Proposed** record's 안 → edit that record;
   - scope or iteration goal changed (dropped, added, postponed) → `status.md`;
   - contract between modules changed → contract doc, the consumer side's MR, and a decision if it changes a rule;
+  - an `incoming` signal (a new dependency on a module still joining) → check it is inside the joining decision's allowed scope; otherwise it waits for `active` or the decision changes;
   - another branch edits the same files → name it and the merge order in the MR; suggest the user talk to its author.
 - Show the user the proposed workspace edits before writing them. Never edit an Accepted record to match the code.
 - If nothing departs, say so and list the signals you checked; that goes in the MR.

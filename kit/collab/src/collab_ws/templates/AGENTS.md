@@ -46,6 +46,7 @@ Every change goes branch → review request (GitLab MR / GitHub PR; `ws forge` s
 | Rule or design only one module needs | that module's guide / `docs/` |
 | Decision affecting more than one module, or a contract between them | `decisions/NNNN-*.md` (`/collab:decide`) |
 | Open question, next task, unverified item | `status.md` |
+| A module that must join mid-way | `/collab:add`: `ws add` (incoming) → joining decision → `ws ready --promote` (active) |
 | What a session did and left open | `log/YYYY-MM-DD-topic.md` (`/collab:handoff`) |
 | Work that lives outside git (design files, planning docs, research) | a link module in `workspace.toml` (`kind = "link"`, `work`, `links`, `mcp`, `owners`); its review request goes in this repo with the design/doc template |
 
@@ -58,6 +59,13 @@ Plan drift (the project's branching rules): code moves in module repos, plans an
 - Never edit an Accepted record to make it match the code.
 
 Approvers (the project's branching rules): before opening an MR, ask the user which people must approve (multiple allowed), recommending candidates from `ws drift`'s approver list (`[team]`, `[[approvals.rules]]` in `workspace.toml`). Record them as MR reviewers and in the MR's "승인" checklist. Never pick the author, never pick for the user, and never treat an agent's review as an approval.
+
+Modules joining mid-way (`/collab:add`, `ws add`, `ws ready`):
+
+- Joining is its own piece of work with its own issue and a joining decision (`decision = "NNNN"` on the module). `ws add` puts the module in as `status = "incoming"`, clones it, keeps it out of this repo, and writes an analysis to `.collab/join-<name>.md`.
+- While `incoming`: read and analyze it; changes in it are joining tasks (guide, review template, CI). Other modules add no new dependency on it beyond what the joining decision lists; `ws drift` flags new mentions of it (`incoming` signal).
+- A join in the middle of an iteration states in `status.md` whether it serves the current goal; otherwise the work that uses it goes to the next iteration. A `planning` approver signs that off.
+- `active` only when the joining decision is Accepted and `ws ready <name>` passes (`--promote`), in a workspace review request together with `ws lock`. Removal goes the same way: `merging` → `archived`, by decision.
 
 Decision workflow:
 

@@ -16,6 +16,7 @@
   env        환경 변수 예시 파일
   guide      CLAUDE.md, AGENTS.md, CONVENTIONS.md
   docs       그 밖의 문서
+  incoming   합류 중(status = incoming) 모듈 이름을 새로 언급하는 추가 줄 (값은 모듈 이름)
   (사용자 정의) workspace.toml 의 [[drift.signals]] kind/paths.
 승인 규칙 when 에는 work:<code|design|doc> 도 쓸 수 있다.
 링크 모듈(git 밖)은 파일 diff 가 없어 목록만 내고, 에이전트가 그 모듈의 MCP 로 읽어 비교한다.
@@ -114,6 +115,7 @@ def collect(ws, names: list[str], merged: bool, protected: set[str]) -> dict:
 
     custom = work.custom_signals(data)
     works = {n: work.work_of(s) for n, s in data.get("modules", {}).items()}
+    incoming = [n for n, s in data.get("modules", {}).items() if s.get("status") == "incoming"]
 
     targets = [("(workspace)", ws.root, "main")] if (ws.root / ".git").exists() else []
     targets += [(m.name, m.path, m.branch) for m in ws.modules if (m.path / ".git").exists()]
@@ -151,6 +153,19 @@ def collect(ws, names: list[str], merged: bool, protected: set[str]) -> dict:
                 linked[did] = sorted(hit)
         if linked:
             signals.setdefault("decision", []).extend(sorted({f for v in linked.values() for f in v}))
+        # 합류 중(incoming) 모듈을 다른 모듈이 새로 언급하는 변경: 합류 결정의 범위인지 사람이 본다
+        added = _git(path, "diff", "-U0", rng if merged else f"{base}...HEAD")
+        if not merged:
+            added += "\n" + _git(path, "diff", "-U0")
+            for f in _lines(_git(path, "ls-files", "--others", "--exclude-standard"))[:200]:  # 새 파일
+                try:
+                    added += "\n" + "\n".join("+" + ln for ln in (path / f).read_text(encoding="utf-8")[:200_000]
+                                               .splitlines())
+                except (OSError, UnicodeDecodeError):
+                    continue
+        for inc in incoming:
+            if inc != name and re.search(rf"^\+.*(?<![\w-]){re.escape(inc)}(?![\w-])", added, flags=re.M):
+                signals.setdefault("incoming", []).append(inc)
         unref = [c for c in commits if not re.search(r"WS-\d{4}|#\d+|!\d+", c)]
         repos.append({
             "repo": name,

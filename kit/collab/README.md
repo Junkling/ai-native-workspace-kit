@@ -43,6 +43,8 @@ git+https://github.com/<org>/<repo>@v0.3.0#subdirectory=kit/collab
 | `skills/decide` | 결정 기록 만들기·채택·대체 (리뷰 요청으로) |
 | `skills/mr` | 리뷰 요청 올리기: lint·테스트, 자체 검토, 기획 대비 변경 감지 → 워크스페이스 수정, 승인자 선택(복수), 템플릿, 요청 시 push·Draft. 합치지 않음 |
 | `skills/handoff` | 세션 인계 메모, 현황 갱신, lock 제안 |
+| `skills/add` | 진행 중에 모듈 합류: 이슈·이터레이션 영향 → `ws add`(incoming) → 기존 모듈·결정과 비교 분석 → 합류 결정·현황 → 모듈 쪽 합류 작업 → `ws ready --promote`(active) |
+| `src/collab_ws/join.py` | `ws add`(매니페스트에 incoming 으로 추가, 받기, `.collab/join-<이름>.md` 분석), `ws ready`(합류 준비 점검, `--promote`) |
 | `hooks/hooks.json` | SessionStart 에 `ws hook session-start`(요약), Bash 전에 `ws hook pre-tool-use`(브랜치 규칙) |
 | `src/collab_ws/work.py` | 업무 종류(code·design·doc), 링크 모듈(git 밖: Figma·Notion …), 검증 단계(`ws review`), 사용자 정의 변경 신호 |
 | `src/collab_ws/mcp_server.py` | `ws mcp`: 읽기 도구(brief, status, check, decisions, read, links, review_plan, drift, forge)를 MCP 서버로. 플러그인 `.mcp.json` 이 Claude Code 에 연결 |
@@ -104,6 +106,23 @@ Claude 없이: `uvx --from '<kit>' collab-ws init . --kit '<kit>'` 으로 뼈대
 | CI 이벤트 | `merge_request_event` | `pull_request` |
 
 호스트는 원격 주소로 판단하고(`github`/`gitlab` 포함 여부), 사내 설치처럼 주소로 모르면 `workspace.toml` 에 `host = "github"|"gitlab"`(워크스페이스 전체 또는 모듈별)을 적는다. 모듈마다 호스트가 달라도 된다.
+
+## 진행 중에 모듈이 합류할 때
+
+```bash
+ws branch chore/<이슈>-add-<이름> --workspace
+ws add <이름> --url <git 주소> --role "한 줄 역할"      # 또는 --link <Figma·Notion 주소> --mcp figma
+ws ready <이름>                                         # 합류 준비 점검 (필수 ✗ / 권장 ·)
+ws ready <이름> --promote && ws lock                    # 합류 결정 Accepted + 필수 통과 후 active
+```
+
+| 단계 | 할 수 있는 일 | 넘어가는 조건 |
+|---|---|---|
+| `incoming` | 읽고 분석. 모듈 안은 합류 작업(지침, 템플릿, CI)만. 다른 모듈은 합류 결정에 적은 범위만 이 모듈에 기댄다(`ws drift` 의 `incoming` 신호) | 합류 결정 Accepted, `ws ready` 필수 항목 통과 |
+| `active` | 다른 모듈과 같은 규칙·잠금·승인 | — |
+| `merging` → `archived` | 빼거나 다른 모듈로 합칠 때, 결정으로 | — |
+
+이터레이션 중간 합류는 `status.md` 에 지금 목표에 들어가는지 적는다. 아니면 그 모듈을 쓰는 기능은 다음 이터레이션으로 간다(`planning` 승인). `/collab:add` 가 이 순서를 이끈다.
 
 ## 코드 밖의 일: 디자인·기획 문서 (링크 모듈, 검증 단계, MCP)
 
