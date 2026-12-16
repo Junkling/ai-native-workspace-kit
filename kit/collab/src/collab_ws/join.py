@@ -64,6 +64,12 @@ def add(ws, a) -> list[str]:
         raise SystemExit(f"ws: 이미 있는 모듈: {name} (`ws ready {name}`)")
     if bool(a.url) == bool(a.link):
         raise SystemExit("ws: --url(git 저장소) 와 --link(git 밖 주소) 중 하나를 주세요")
+    if not a.link:
+        from . import layout
+
+        clash = layout.collisions_for_new(data, name, a.path, a.url)
+        if clash:
+            raise SystemExit("ws: 추가하지 않습니다 —\n  " + "\n  ".join(clash))
     f = ws.root / "workspace.toml"
     text = f.read_text(encoding="utf-8")
     f.write_text(text.rstrip("\n") + "\n" + add_block(name, a), encoding="utf-8")

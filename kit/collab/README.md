@@ -193,7 +193,7 @@ collab-ws codex status           # 무엇이 깔렸나 / uninstall 로 우리 �
 | Claude Code | `guard.py` PreToolUse 훅 | 플러그인 설치로 자동 |
 | Codex | 같은 훅 + `collab.rules` | `collab-ws codex install` 후 `/hooks` 에서 신뢰 |
 
-모듈 폴더는 워크스페이스 저장소에 올라가지 않는다(서브모듈도 쓰지 않는다). `ws init` 과 `ws sync` 가 모듈 폴더를 `.gitignore` 에 넣고, `ws check` 는 빠진 폴더와 하위 저장소 참조(gitlink)를 알려 주며, 훅(에이전트 PreToolUse, `ws guard` 의 pre-commit)은 그런 상태의 `git add`·`git commit` 을 막는다.
+워크스페이스 저장소에는 **워크스페이스 경로만** 올라간다. `.gitignore` 의 관리 블록(`ws init`, `ws ignore`)이 최상위를 전부 빼고 허용 목록만 다시 넣는다: `AGENTS.md` `CLAUDE.md` `CONVENTIONS.md` `README.md` `status.md` `workspace.toml` `workspace.lock` `ws` `decisions/` `docs/` `log/` `.gitlab/` `.github/` `.claude/settings.json` `tools/collab_ws/` + `[workspace] paths`. 그래서 모듈 폴더, 실수로 받은 다른 저장소, 개인 폴더는 무엇이든 올라가지 않는다. `ws check`·`ws ignore --check` 는 모듈 경로가 워크스페이스 경로와 겹치거나, 같은 경로·같은 저장소를 두 번 쓰거나, 선언 안 된 저장소(모듈의 사본 포함)가 있으면 알리고, `ws add` 는 그런 모듈을 추가하지 않는다. 허용 목록이 없는 예전 워크스페이스를 위해 `ws sync` 는 모듈 폴더를 `.gitignore` 에 넣고, `ws check` 는 빠진 폴더와 하위 저장소 참조(gitlink)를 알려 주며, 훅(에이전트 PreToolUse, `ws guard` 의 pre-commit)은 그런 상태의 `git add`·`git commit` 과 워크스페이스 저장소의 `git add -f` 를 막는다. 에이전트가 워크스페이스 루트의 허용 경로 밖에 파일을 만들거나 고치려 하면(Claude Code Write/Edit, Codex apply_patch) 훅이 막고 `decisions/`·`status.md`·`log/`·`docs/<주제>/` 로 안내한다. 모듈 폴더 안의 파일은 그 모듈의 일이라 막지 않는다. `ws check` 는 루트에 놓인 허용 밖 문서 파일도 알린다.
 
 ## 원칙
 

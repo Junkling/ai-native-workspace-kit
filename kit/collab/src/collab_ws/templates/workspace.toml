@@ -7,6 +7,7 @@ name = "{{project}}"
 # host = "gitlab"   # github | gitlab. 원격 주소로 구분되지 않는 자체 호스팅이면 적는다 (모듈별 host 도 가능)
 decisions = "decisions"
 status = "status.md"
+# paths = ["designs/"]   # 워크스페이스 저장소에 더 올릴 최상위 경로 (기본 허용 목록 밖). 바꾸면 `ws ignore`
 
 [modules.example-api]
 url = "https://git.example.com/group/example-api.git"

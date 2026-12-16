@@ -15,6 +15,8 @@ workspace.toml 이 있는 첫 폴더다. 그래서 모듈 폴더 안에서 실�
                                진행 중에 모듈 합류: status = incoming 으로 적고, 받고, .collab/join-<이름>.md 에 분석
   ws ready <이름> [--promote] [--json]
                                합류 준비 점검(역할, 합류 결정, 지침, 템플릿, 제외, CI, 잠금). --promote 로 active
+  ws ignore [--check]          워크스페이스 .gitignore 를 허용 목록으로 (모듈·다른 저장소는 모두 제외),
+                               경로·저장소 중복 점검
   ws links [모듈…] [--json]     링크 모듈(git 밖: Figma, Notion …)의 주소·읽을 MCP·담당자, 이슈 관리 위치
   ws review <모듈> [--json]     업무 종류(code·design·doc)에 맞는 검증 단계, 리뷰 템플릿, 승인 후보
   ws mcp [--root R] [--print-config]
@@ -381,7 +383,10 @@ def branch_warnings(ws: Workspace, severe_only: bool = False) -> list[str]:
     from .guard import staged_gitlinks, unignored_modules
 
     prot, pat = protected(ws), branch_pattern(ws)
-    out = [f"(workspace): 모듈 폴더 /{m}/ 가 .gitignore 에 없음 → `ws sync` 가 넣는다 "
+    from . import layout
+
+    out = layout.problems(ws.root, tomllib.loads((ws.root / MANIFEST).read_text(encoding="utf-8")))
+    out += [f"(workspace): 모듈 폴더 /{m}/ 가 .gitignore 에 없음 → `ws sync` 가 넣는다 "
            "(모듈 코드가 워크스페이스에 올라가지 않게)" for m in unignored_modules(ws.root)]
     tracked = [ln.split("\t", 1)[1] for ln in git(ws.root, "ls-files", "-s", check=False).splitlines()
                if ln.startswith("160000 ")] if is_repo(ws.root) else []
@@ -639,6 +644,8 @@ def main(argv: list[str] | None = None) -> int:
     ad.add_argument("--mcp")
     ad.add_argument("--owner", action="append")
     ad.add_argument("--no-sync", action="store_true", help="받지 않고 매니페스트만")
+    ig = sub.add_parser("ignore", help="워크스페이스 .gitignore 를 허용 목록으로 (워크스페이스 경로 밖은 모두 제외)")
+    ig.add_argument("--check", action="store_true", help="바꾸지 않고 배치 문제만 보여 준다")
     rd = sub.add_parser("ready", help="합류 준비 점검, --promote 로 active")
     rd.add_argument("name")
     rd.add_argument("--promote", action="store_true")
@@ -740,6 +747,15 @@ def main(argv: list[str] | None = None) -> int:
             _, dst = join.analyze(ws, a.name)
             print(f"✓ 분석: {dst.relative_to(ws.root)}  (다음: `ws ready {a.name}`, 합류 결정은 /collab:add)")
             return rc
+        case "ignore":
+            from . import layout
+
+            data = tomllib.loads((ws.root / MANIFEST).read_text(encoding="utf-8"))
+            if not a.check:
+                print(layout.apply(ws.root, data))
+            probs = layout.problems(ws.root, data)
+            print("\n".join(f"  - {p}" for p in probs) if probs else "배치 문제 없음")
+            return 1 if probs else 0
         case "ready":
             from . import join
 

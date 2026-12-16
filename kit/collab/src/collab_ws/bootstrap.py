@@ -16,6 +16,7 @@ import json
 import re
 import shutil
 import subprocess
+import tomllib
 from collections import Counter
 from datetime import date
 from pathlib import Path
@@ -343,19 +344,15 @@ def init(root: Path, templates: Path, name: str | None, marketplace: str | None,
     put("ws", LAUNCHER)
     (root / "ws").chmod(0o755)
 
-    # .gitignore: 모듈 폴더를 뺀다 (있으면 빠진 줄만 덧붙임)
+    # .gitignore: 워크스페이스 경로만 허용 (모듈 폴더·다른 저장소는 모두 빠진다). 있으면 관리 블록만 넣는다
+    from . import layout
+
     gi = root / ".gitignore"
-    base = (templates / "gitignore").read_text(encoding="utf-8")
-    module_lines = [f"/{r['path']}/" for r in result["repos"] if r["path"] != "."]
-    if gi.exists():
-        have = gi.read_text(encoding="utf-8").splitlines()
-        add = [line for line in module_lines + [".claude/settings.local.json", "/.collab/"] if line not in have]
-        if add:
-            gi.write_text("\n".join(have + ["", "# collab: 모듈 폴더와 로컬 파일", *add]) + "\n", encoding="utf-8")
-            report.append(f"덧붙임 .gitignore ({len(add)}줄)")
-    else:
-        gi.write_text(base + "\n".join(module_lines) + "\n/.collab/\n", encoding="utf-8")
-        report.append("만듦 .gitignore")
+    if not gi.exists():
+        gi.write_text((templates / "gitignore").read_text(encoding="utf-8"), encoding="utf-8")
+    manifest = tomllib.loads((root / "workspace.toml").read_text(encoding="utf-8"))
+    layout.apply(root, manifest)
+    report.append(".gitignore 허용 목록 (워크스페이스 경로만 올라간다)")
 
     if marketplace:
         report.append(_write_team_settings(root, marketplace))
