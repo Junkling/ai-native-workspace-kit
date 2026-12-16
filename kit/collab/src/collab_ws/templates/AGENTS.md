@@ -46,6 +46,7 @@ Every change goes branch → review request (GitLab MR / GitHub PR; `ws forge` s
 | Rule or design only one module needs | that module's guide / `docs/` |
 | Decision affecting more than one module, or a contract between them | `decisions/NNNN-*.md` (`/collab:decide`) |
 | Open question, next task, unverified item | `status.md` |
+| A module that must join mid-way | `/collab:add`: `ws add` (incoming) → joining decision → `ws ready --promote` (active) |
 | What a session did and left open | `log/YYYY-MM-DD-topic.md` (`/collab:handoff`) |
 | Work that lives outside git (design files, planning docs, research) | a link module in `workspace.toml` (`kind = "link"`, `work`, `links`, `mcp`, `owners`); its review request goes in this repo with the design/doc template |
 
@@ -59,6 +60,13 @@ Plan drift (the project's branching rules): code moves in module repos, plans an
 
 Approvers (the project's branching rules): before opening an MR, ask the user which people must approve (multiple allowed), recommending candidates from `ws drift`'s approver list (`[team]`, `[[approvals.rules]]` in `workspace.toml`). Record them as MR reviewers and in the MR's "승인" checklist. Never pick the author, never pick for the user, and never treat an agent's review as an approval.
 
+Modules joining mid-way (`/collab:add`, `ws add`, `ws ready`):
+
+- Joining is its own piece of work with its own issue and a joining decision (`decision = "NNNN"` on the module). `ws add` puts the module in as `status = "incoming"`, clones it, keeps it out of this repo, and writes an analysis to `.collab/join-<name>.md`.
+- While `incoming`: read and analyze it; changes in it are joining tasks (guide, review template, CI). Other modules add no new dependency on it beyond what the joining decision lists; `ws drift` flags new mentions of it (`incoming` signal).
+- A join in the middle of an iteration states in `status.md` whether it serves the current goal; otherwise the work that uses it goes to the next iteration. A `planning` approver signs that off.
+- `active` only when the joining decision is Accepted and `ws ready <name>` passes (`--promote`), in a workspace review request together with `ws lock`. Removal goes the same way: `merging` → `archived`, by decision.
+
 Decision workflow:
 
 1. A decision that exists only in chat or an external doc is not a decision yet; record it before or with the code.
@@ -70,11 +78,13 @@ Decision workflow:
 ## Conventions that aren't obvious
 
 - `workspace.toml` is the only place module URLs, branches and `uses` are declared.
+- This repository holds only workspace paths: the `.gitignore` block from `ws ignore` excludes everything at the top level except the allowlist (guides, `decisions/`, `docs/`, `log/`, manifest, lock, review templates, plus `[workspace] paths`). Module folders and any other repository stay out. Never `git add -f` here; add a path to `[workspace] paths` and run `ws ignore` in a review request instead. Module paths must not collide with workspace paths or each other (`ws check`).
 - `./ws link` writes `permissions.additionalDirectories` into each module's `.claude/settings.local.json` and hides it via `.git/info/exclude`; nothing is committed in modules.
 {{project-specific conventions: doc language, style}}
 
 ## Hard rules
 
+- Workspace management documents (decisions, status, handoff logs, design notes, analyses, meeting notes) are created only inside the workspace's allowed paths: `decisions/`, `status.md`, `log/`, `docs/<topic>/`, and the root guide files (plus `[workspace] paths`). Nothing at the root outside them, and no workspace documents inside module folders (a module's own docs belong to that module's repository and its review requests). The hook blocks writes outside the allowed paths.
 - Commit or push only when the user asks, in any repo.
 - Never commit to, merge into or push to a protected branch, never `git push --force`, never merge or approve a PR/MR. Except the first commit of a brand-new repository.
 - Never commit secrets (`.env`, `secrets/`, tokens) anywhere.

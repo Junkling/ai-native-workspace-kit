@@ -1,5 +1,5 @@
 # 워크스페이스 매니페스트 — `./ws sync` 가 아래 모듈을 이 폴더 안에 같은 이름으로 받는다.
-# status: active · merging · planned(저장소 없음) · archived
+# status: active · incoming(합류 중, `ws add`) · merging · planned(저장소 없음) · archived
 # uses  : 이 모듈이 읽어야 하는 다른 모듈 (`./ws link`)
 
 [workspace]
@@ -7,6 +7,7 @@ name = "{{project}}"
 # host = "gitlab"   # github | gitlab. 원격 주소로 구분되지 않는 자체 호스팅이면 적는다 (모듈별 host 도 가능)
 decisions = "decisions"
 status = "status.md"
+# paths = ["designs/"]   # 워크스페이스 저장소에 더 올릴 최상위 경로 (기본 허용 목록 밖). 바꾸면 `ws ignore`
 
 [modules.example-api]
 url = "https://git.example.com/group/example-api.git"

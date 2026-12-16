@@ -11,6 +11,12 @@ workspace.toml 이 있는 첫 폴더다. 그래서 모듈 폴더 안에서 실�
                                (.claude/settings.local.json 의 additionalDirectories, .git/info/exclude 로 커밋 안 됨)
   ws brief                     SessionStart 훅용 짧은 요약 (lock 어긋남, 대기 중 결정)
   ws decisions [--open]        결정 기록 목록
+  ws add <이름> --url <주소> | --link <주소> [--role R] [--uses a,b] [--work W] [--mcp M] [--owner U]
+                               진행 중에 모듈 합류: status = incoming 으로 적고, 받고, .collab/join-<이름>.md 에 분석
+  ws ready <이름> [--promote] [--json]
+                               합류 준비 점검(역할, 합류 결정, 지침, 템플릿, 제외, CI, 잠금). --promote 로 active
+  ws ignore [--check]          워크스페이스 .gitignore 를 허용 목록으로 (모듈·다른 저장소는 모두 제외),
+                               경로·저장소 중복 점검
   ws links [모듈…] [--json]     링크 모듈(git 밖: Figma, Notion …)의 주소·읽을 MCP·담당자, 이슈 관리 위치
   ws review <모듈> [--json]     업무 종류(code·design·doc)에 맞는 검증 단계, 리뷰 템플릿, 승인 후보
   ws mcp [--root R] [--print-config]
@@ -335,6 +341,10 @@ def cmd_brief(ws: Workspace) -> int:
         rules = _section(ws.root / guide, "Hard rules")
         if rules:
             print("워크스페이스 Hard rules:\n" + rules)
+    incoming = [m.name for m in ws.modules if m.status == "incoming"]
+    if incoming:
+        print("합류 중(incoming): " + ", ".join(incoming) + " — 다른 모듈이 새로 기대는 변경은 합류 결정의 범위만, "
+              "준비 점검 `ws ready <이름>`")
     linked = [f"{m.name}({m.work}{', MCP ' + m.mcp if m.mcp else ''})" for m in ws.modules if m.kind == "link"]
     if linked:
         print("링크 모듈(git 밖, `ws links`): " + ", ".join(linked))
@@ -373,7 +383,10 @@ def branch_warnings(ws: Workspace, severe_only: bool = False) -> list[str]:
     from .guard import staged_gitlinks, unignored_modules
 
     prot, pat = protected(ws), branch_pattern(ws)
-    out = [f"(workspace): 모듈 폴더 /{m}/ 가 .gitignore 에 없음 → `ws sync` 가 넣는다 "
+    from . import layout
+
+    out = layout.problems(ws.root, tomllib.loads((ws.root / MANIFEST).read_text(encoding="utf-8")))
+    out += [f"(workspace): 모듈 폴더 /{m}/ 가 .gitignore 에 없음 → `ws sync` 가 넣는다 "
            "(모듈 코드가 워크스페이스에 올라가지 않게)" for m in unignored_modules(ws.root)]
     tracked = [ln.split("\t", 1)[1] for ln in git(ws.root, "ls-files", "-s", check=False).splitlines()
                if ln.startswith("160000 ")] if is_repo(ws.root) else []
@@ -443,6 +456,9 @@ def cmd_branch(ws: Workspace, name: str, names: list[str], with_workspace: bool)
             # git 밖 결과물: 브랜치는 워크스페이스 저장소에 만들고, 리뷰 요청도 거기에 올린다
             print(f"· {m.name}: 링크 모듈 — 결과물은 원래 도구에서 작업하고, 리뷰 요청은 워크스페이스 저장소 브랜치로")
             with_workspace = True
+    for m in mods:
+        if m.status == "incoming":
+            print(f"· {m.name}: 합류 중(incoming) — 합류 준비(지침·템플릿·CI)나 합류 결정에 적은 범위만 작업한다")
     targets = [(m.name, m.path, m.branch) for m in mods if m.kind == "repo"]
     if with_workspace:
         targets.insert(0, ("(workspace)", ws.root, "main"))
@@ -616,6 +632,24 @@ def main(argv: list[str] | None = None) -> int:
     it.add_argument("--kit", help="./ws 가 키트를 받아 올 위치 (uv/pip 설치 지정자). "
                     "workspace.toml [workspace] kit 에 적힌다")
     it.add_argument("--vendor", action="store_true", help="키트 코드를 tools/collab_ws 에 복사 (오프라인·uv 없는 환경)")
+    ad = sub.add_parser("add", help="진행 중에 모듈 합류: incoming 으로 추가, 받기, 분석")
+    ad.add_argument("name")
+    ad.add_argument("--url", help="git 저장소 주소")
+    ad.add_argument("--link", action="append", help="git 밖 주소 (Figma, Notion …). 여러 번 가능")
+    ad.add_argument("--branch", default="main")
+    ad.add_argument("--path")
+    ad.add_argument("--role")
+    ad.add_argument("--uses", help="쉼표로: a,b")
+    ad.add_argument("--work", choices=["code", "design", "doc"])
+    ad.add_argument("--mcp")
+    ad.add_argument("--owner", action="append")
+    ad.add_argument("--no-sync", action="store_true", help="받지 않고 매니페스트만")
+    ig = sub.add_parser("ignore", help="워크스페이스 .gitignore 를 허용 목록으로 (워크스페이스 경로 밖은 모두 제외)")
+    ig.add_argument("--check", action="store_true", help="바꾸지 않고 배치 문제만 보여 준다")
+    rd = sub.add_parser("ready", help="합류 준비 점검, --promote 로 active")
+    rd.add_argument("name")
+    rd.add_argument("--promote", action="store_true")
+    rd.add_argument("--json", action="store_true")
     lk = sub.add_parser("links", help="링크 모듈(git 밖: Figma, Notion …)과 이슈 관리 위치, 읽을 MCP")
     lk.add_argument("modules", nargs="*")
     lk.add_argument("--json", action="store_true")
@@ -702,6 +736,38 @@ def main(argv: list[str] | None = None) -> int:
             return drift.run(ws, a.modules, a.merged, a.json, protected(ws))
         case "branch":
             return cmd_branch(ws, a.name, a.modules, a.workspace)
+        case "add":
+            from . import join
+
+            for line in join.add(ws, a):
+                print(line)
+            ws = load()
+            m = ws.module(a.name)
+            rc = 0 if (a.no_sync or m.kind == "link") else cmd_sync(ws, [a.name], False)
+            _, dst = join.analyze(ws, a.name)
+            print(f"✓ 분석: {dst.relative_to(ws.root)}  (다음: `ws ready {a.name}`, 합류 결정은 /collab:add)")
+            return rc
+        case "ignore":
+            from . import layout
+
+            data = tomllib.loads((ws.root / MANIFEST).read_text(encoding="utf-8"))
+            if not a.check:
+                print(layout.apply(ws.root, data))
+            probs = layout.problems(ws.root, data)
+            print("\n".join(f"  - {p}" for p in probs) if probs else "배치 문제 없음")
+            return 1 if probs else 0
+        case "ready":
+            from . import join
+
+            r = join.readiness(ws, a.name)
+            if a.promote:
+                if not r["ready"]:
+                    join.print_ready(r, False)
+                    print("ws: 필수 항목이 남아 있어 active 로 올리지 않습니다")
+                    return 1
+                print(join.promote(ws, a.name))
+                return 0
+            return join.print_ready(r, a.json)
         case "links":
             return work.print_links(work.links(ws, a.modules), a.json)
         case "review":
