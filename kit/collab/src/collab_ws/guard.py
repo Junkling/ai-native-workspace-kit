@@ -6,6 +6,8 @@
   - 보호 브랜치로 git push (refspec 지정 포함), 보호 브랜치에서 인자 없는 git push
   - git push --force / -f (보호 브랜치가 아니면 --force-with-lease 는 허용)
   - glab mr merge / glab mr accept / gh pr merge (합치기는 리뷰어가 GitHub·GitLab 에서)
+  - 워크스페이스 저장소에서 git add -f (허용 목록 밖 경로를 억지로 올리기)
+  - 워크스페이스 루트의 허용 경로 밖에 파일 만들기·고치기 (Write/Edit, Codex apply_patch). 모듈 폴더 안은 된다
   - 워크스페이스 저장소에서 git add / commit 할 때 모듈 폴더가 .gitignore 에 없거나,
     모듈 폴더(하위 git 저장소)가 서브모듈 비슷한 참조(gitlink)로 스테이징돼 있으면
 
@@ -98,9 +100,13 @@ def staged_gitlinks(repo: Path) -> list[str]:
     return out
 
 
-def workspace_root_check(repo: Path, sub: str) -> str | None:
+def workspace_root_check(repo: Path, sub: str, rest: list[str] | None = None) -> str | None:
     if not (repo / "workspace.toml").is_file():
         return None  # 모듈 저장소: 자기 서브모듈은 그 저장소의 일
+    if sub == "add" and any(a in ("-f", "--force") or (a.startswith("-") and not a.startswith("--") and "f" in a)
+                            for a in (rest or [])):
+        return ("워크스페이스 저장소에서 git add -f 로 제외된 경로를 올리지 않습니다. 올려야 하는 워크스페이스 경로면 "
+                "workspace.toml [workspace] paths 에 더하고 `ws ignore` 를 MR 로.")
     missing = unignored_modules(repo)
     if missing:
         lines = ", ".join(f"/{m}/" for m in missing)
@@ -137,7 +143,7 @@ def check_git(argv: list[str], cwd: Path) -> str | None:
     if protected is None:
         return None
     if sub in ("add", "commit"):
-        reason = workspace_root_check(repo, sub)
+        reason = workspace_root_check(repo, sub, rest)
         if reason or sub == "add":
             return reason
     branch = git(repo, "rev-parse", "--abbrev-ref", "HEAD")
@@ -211,9 +217,45 @@ def check(command: str, cwd: Path) -> str | None:
     return None
 
 
+PATCH_FILE = re.compile(r"^\*\*\* (?:Add|Update) File: (.+)$", re.M)
+
+
+def write_targets(tool_input: dict) -> list[str]:
+    """파일을 쓰는 도구의 대상 경로: Claude Code Write/Edit/MultiEdit/NotebookEdit, Codex apply_patch."""
+    out = [tool_input[k] for k in ("file_path", "notebook_path") if isinstance(tool_input.get(k), str)]
+    for v in tool_input.values():
+        for s in (v if isinstance(v, list) else [v]):
+            if isinstance(s, str) and "*** Begin Patch" in s:
+                out += [m.strip() for m in PATCH_FILE.findall(s)]
+    return out
+
+
+def check_write(path: str, cwd: Path) -> str | None:
+    from .layout import write_target_problem
+
+    target = (cwd / Path(path).expanduser()).resolve()
+    for d in [target.parent, *target.parent.parents]:
+        f = d / "workspace.toml"
+        if f.is_file():
+            try:
+                data = tomllib.loads(f.read_text(encoding="utf-8"))
+            except (OSError, tomllib.TOMLDecodeError):
+                return None
+            return write_target_problem(d, data, target)
+    return None
+
+
 def main() -> int:
     try:
         data = json.load(sys.stdin)
+        cwd = Path(data.get("cwd") or ".").resolve()
+        tool_input = data.get("tool_input") or {}
+        if isinstance(tool_input, dict):
+            for path in write_targets(tool_input):
+                reason = check_write(path, cwd)
+                if reason:
+                    print(f"[collab 워크스페이스 경로] {reason}", file=sys.stderr)
+                    return 2
         # Claude Code 는 tool_name "Bash", Codex 는 셸 도구 이름이 버전마다 다를 수 있어 command 문자열로 판단한다
         tool_input = data.get("tool_input") or {}
         command = tool_input.get("command", "") if isinstance(tool_input, dict) else ""
@@ -221,7 +263,6 @@ def main() -> int:
             command = " ".join(shlex.quote(c) for c in command)
         if not isinstance(command, str) or not command:
             return 0
-        cwd = Path(data.get("cwd") or ".").resolve()
         reason = check(command, cwd)
     except Exception:  # 훅 자체 오류로 작업을 막지 않는다
         return 0

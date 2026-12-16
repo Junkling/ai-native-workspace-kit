@@ -78,11 +78,13 @@ Decision workflow:
 ## Conventions that aren't obvious
 
 - `workspace.toml` is the only place module URLs, branches and `uses` are declared.
+- This repository holds only workspace paths: the `.gitignore` block from `ws ignore` excludes everything at the top level except the allowlist (guides, `decisions/`, `docs/`, `log/`, manifest, lock, review templates, plus `[workspace] paths`). Module folders and any other repository stay out. Never `git add -f` here; add a path to `[workspace] paths` and run `ws ignore` in a review request instead. Module paths must not collide with workspace paths or each other (`ws check`).
 - `./ws link` writes `permissions.additionalDirectories` into each module's `.claude/settings.local.json` and hides it via `.git/info/exclude`; nothing is committed in modules.
 {{project-specific conventions: doc language, style}}
 
 ## Hard rules
 
+- Workspace management documents (decisions, status, handoff logs, design notes, analyses, meeting notes) are created only inside the workspace's allowed paths: `decisions/`, `status.md`, `log/`, `docs/<topic>/`, and the root guide files (plus `[workspace] paths`). Nothing at the root outside them, and no workspace documents inside module folders (a module's own docs belong to that module's repository and its review requests). The hook blocks writes outside the allowed paths.
 - Commit or push only when the user asks, in any repo.
 - Never commit to, merge into or push to a protected branch, never `git push --force`, never merge or approve a PR/MR. Except the first commit of a brand-new repository.
 - Never commit secrets (`.env`, `secrets/`, tokens) anywhere.
