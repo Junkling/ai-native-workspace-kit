@@ -6,6 +6,8 @@
   - 보호 브랜치로 git push (refspec 지정 포함), 보호 브랜치에서 인자 없는 git push
   - git push --force / -f (보호 브랜치가 아니면 --force-with-lease 는 허용)
   - glab mr merge / glab mr accept / gh pr merge (합치기는 리뷰어가 GitHub·GitLab 에서)
+  - 워크스페이스 저장소에서 git add / commit 할 때 모듈 폴더가 .gitignore 에 없거나,
+    모듈 폴더(하위 git 저장소)가 서브모듈 비슷한 참조(gitlink)로 스테이징돼 있으면
 
 예외: 아직 커밋이 하나도 없는 저장소의 첫 커밋(저장소를 처음 만들 때).
 막을 때는 종료 코드 2 와 stderr 로 이유를 에이전트에게 돌려준다. 그 밖의 오류는 막지 않는다(fail-open):
@@ -52,6 +54,65 @@ def protected_for(repo: Path) -> set[str] | None:
     return None
 
 
+def module_dirs(root: Path) -> list[str]:
+    """workspace.toml 의 repo 모듈 중 워크스페이스 루트 안에 받은 폴더 (루트 기준 상대 경로)."""
+    try:
+        data = tomllib.loads((root / "workspace.toml").read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError):
+        return []
+    out = []
+    for name, spec in data.get("modules", {}).items():
+        if spec.get("kind") == "link":
+            continue
+        p = (root / spec.get("path", name)).resolve()
+        try:
+            rel = p.relative_to(root.resolve()).as_posix()
+        except ValueError:
+            continue  # 루트 밖에 받은 모듈은 워크스페이스 저장소와 상관없다
+        if rel != "." and (p / ".git").exists():
+            out.append(rel)
+    return out
+
+
+def unignored_modules(root: Path) -> list[str]:
+    """워크스페이스 저장소의 .gitignore 에 빠진 모듈 폴더."""
+    if not (root / ".git").exists():
+        return []
+    out = []
+    for rel in module_dirs(root):
+        cmd = ["git", "-C", str(root), "check-ignore", "-q", "--no-index", rel + "/"]
+        r = subprocess.run(cmd, capture_output=True, timeout=5)
+        if r.returncode != 0:
+            out.append(rel)
+    return out
+
+
+def staged_gitlinks(repo: Path) -> list[str]:
+    """스테이징된 gitlink(하위 저장소 참조, 모드 160000)."""
+    out = []
+    for line in git(repo, "diff", "--cached", "--raw", "--no-renames").splitlines():
+        meta, _, path = line.partition("\t")
+        parts = meta.split()
+        if len(parts) >= 2 and parts[1] == "160000":
+            out.append(path)
+    return out
+
+
+def workspace_root_check(repo: Path, sub: str) -> str | None:
+    if not (repo / "workspace.toml").is_file():
+        return None  # 모듈 저장소: 자기 서브모듈은 그 저장소의 일
+    missing = unignored_modules(repo)
+    if missing:
+        lines = ", ".join(f"/{m}/" for m in missing)
+        return (f"워크스페이스 저장소에 모듈 폴더를 올리지 않습니다. .gitignore 에 {lines} 를 넣으세요 "
+                "(`ws sync` 가 넣는다). 모듈은 각자의 저장소에서 커밋한다.")
+    links = staged_gitlinks(repo) if sub == "commit" else []
+    if links:
+        return (f"워크스페이스 저장소에 하위 저장소 참조가 스테이징돼 있습니다({', '.join(links)}). "
+                f"`git rm --cached -f {' '.join(links)}` 로 빼세요(.gitignore 는 그대로). 서브모듈은 쓰지 않습니다.")
+    return None
+
+
 def check_git(argv: list[str], cwd: Path) -> str | None:
     """git 명령 하나를 보고 막을 이유를 돌려준다."""
     args = argv[1:]
@@ -67,7 +128,7 @@ def check_git(argv: list[str], cwd: Path) -> str | None:
     if not args:
         return None
     sub, rest = args[0], args[1:]
-    if sub not in ("commit", "push", "merge"):
+    if sub not in ("add", "commit", "push", "merge"):
         return None
     repo = repo_root(repo_dir)
     if repo is None:
@@ -75,6 +136,10 @@ def check_git(argv: list[str], cwd: Path) -> str | None:
     protected = protected_for(repo)
     if protected is None:
         return None
+    if sub in ("add", "commit"):
+        reason = workspace_root_check(repo, sub)
+        if reason or sub == "add":
+            return reason
     branch = git(repo, "rev-parse", "--abbrev-ref", "HEAD")
     has_commits = bool(git(repo, "rev-parse", "--verify", "-q", "HEAD"))
     where = f"{repo.name}@{branch or '?'}"

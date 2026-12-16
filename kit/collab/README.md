@@ -174,6 +174,8 @@ collab-ws codex status           # 무엇이 깔렸나 / uninstall 로 우리 �
 | Claude Code | `guard.py` PreToolUse 훅 | 플러그인 설치로 자동 |
 | Codex | 같은 훅 + `collab.rules` | `collab-ws codex install` 후 `/hooks` 에서 신뢰 |
 
+모듈 폴더는 워크스페이스 저장소에 올라가지 않는다(서브모듈도 쓰지 않는다). `ws init` 과 `ws sync` 가 모듈 폴더를 `.gitignore` 에 넣고, `ws check` 는 빠진 폴더와 하위 저장소 참조(gitlink)를 알려 주며, 훅(에이전트 PreToolUse, `ws guard` 의 pre-commit)은 그런 상태의 `git add`·`git commit` 을 막는다.
+
 ## 원칙
 
 - 결정은 git 의 `decisions/` 에 있어야 결정이다. 채택된 기록은 고치지 않고 대체한다. 추정은 추정으로 표시한다.

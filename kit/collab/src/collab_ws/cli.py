@@ -170,6 +170,8 @@ def cmd_sync(ws: Workspace, names: list[str], locked: bool) -> int:
         return 1
     rc = 0
     for m in _select(ws, names):
+        if m.cloneable:
+            _ensure_ignored(ws, m)
         if m.kind == "link":
             print(f"· {m.name}: 링크 모듈({m.work}) — 받지 않음" + (f", MCP {m.mcp} 로 읽는다" if m.mcp else ""))
             continue
@@ -368,8 +370,15 @@ def repos(ws: Workspace) -> list[tuple[str, Path, str]]:
 
 
 def branch_warnings(ws: Workspace, severe_only: bool = False) -> list[str]:
+    from .guard import staged_gitlinks, unignored_modules
+
     prot, pat = protected(ws), branch_pattern(ws)
-    out = []
+    out = [f"(workspace): 모듈 폴더 /{m}/ 가 .gitignore 에 없음 → `ws sync` 가 넣는다 "
+           "(모듈 코드가 워크스페이스에 올라가지 않게)" for m in unignored_modules(ws.root)]
+    tracked = [ln.split("\t", 1)[1] for ln in git(ws.root, "ls-files", "-s", check=False).splitlines()
+               if ln.startswith("160000 ")] if is_repo(ws.root) else []
+    out += [f"(workspace): 워크스페이스 저장소가 {p} 를 하위 저장소 참조(gitlink)로 추적 중 → `git rm --cached -f {p}`"
+            for p in tracked + [s for s in staged_gitlinks(ws.root) if s not in tracked]]
     for name, path, default in repos(ws):
         if not git(path, "rev-parse", "--verify", "-q", "HEAD", check=False):
             continue  # 커밋이 없는 새 저장소
@@ -488,6 +497,13 @@ while read -r _lref _lsha rref _rsha; do
   done
 done
 """
+    # 워크스페이스 저장소에는 모듈 폴더(하위 git 저장소)를 커밋하지 않는다. 첫 커밋에도 적용
+    ws_check = """if git diff --cached --raw --no-renames | awk '$2=="160000"{f=1} END{exit !f}'; then
+  echo "[collab] 워크스페이스 저장소에 모듈 폴더(하위 저장소)를 커밋하지 않습니다:" \
+       "git rm --cached -f <폴더> 로 빼고 .gitignore 에 넣는다" >&2
+  exit 1
+fi
+"""
     rc = 0
     for name, path, _ in repos(ws):
         if git(path, "config", "core.hooksPath", check=False):
@@ -497,7 +513,9 @@ done
         hooks = (path / git(path, "rev-parse", "--git-path", "hooks")).resolve()
         hooks.mkdir(parents=True, exist_ok=True)
         done = []
-        for fname, body in (("pre-commit", pre_commit), ("pre-push", pre_push)):
+        first = "git rev-parse -q --verify HEAD"
+        commit_body = pre_commit.replace(first, ws_check + first, 1) if name == "(workspace)" else pre_commit
+        for fname, body in (("pre-commit", commit_body), ("pre-push", pre_push)):
             f = hooks / fname
             if f.exists() and GUARD_MARK not in f.read_text(encoding="utf-8", errors="ignore"):
                 print(f"! {name}: 기존 {fname} 훅이 있어 건너뜀")
@@ -512,6 +530,27 @@ done
 
 
 # ── 보조 ─────────────────────────────────────────────────────────────
+def _ensure_ignored(ws: Workspace, m: Module) -> None:
+    """워크스페이스 저장소의 .gitignore 에 모듈 폴더를 넣는다 (모듈 코드가 워크스페이스에 커밋되지 않게)."""
+    if not is_repo(ws.root):
+        return
+    try:
+        rel = m.path.resolve().relative_to(ws.root.resolve()).as_posix()
+    except ValueError:
+        return  # 루트 밖에 받는 모듈
+    if rel == ".":
+        return
+    r = subprocess.run(["git", "-C", str(ws.root), "check-ignore", "-q", "--no-index", rel + "/"], capture_output=True)
+    if r.returncode == 0:
+        return
+    gi = ws.root / ".gitignore"
+    have = gi.read_text(encoding="utf-8").splitlines() if gi.exists() else []
+    header = "# collab: 모듈 폴더 (각자의 저장소, ws sync 가 넣는다)"
+    add = ([] if header in have else ["", header]) + [f"/{rel}/"]
+    gi.write_text("\n".join(have + add).lstrip("\n") + "\n", encoding="utf-8")
+    print(f"· .gitignore 에 /{rel}/ 추가 — 워크스페이스 저장소에 올리지 않는다 (이 변경은 워크스페이스 MR 로)")
+
+
 def _guide(root: Path) -> str:
     """원본 지침 파일 이름: AGENTS.md 가 한 줄 @import 가 아니면 그것, 아니면 CLAUDE.md."""
     for name in ("AGENTS.md", "CLAUDE.md"):
