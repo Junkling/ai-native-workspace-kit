@@ -27,6 +27,10 @@ workspace.toml 이 있는 첫 폴더다. 그래서 모듈 폴더 안에서 실�
   ws check                     보호 브랜치에서 작업 중인지, 브랜치 이름, 뒤처짐, 오래된 브랜치를 본다
   ws guard                     모든 저장소에 로컬 git 훅(pre-commit, pre-push)을 깐다 (커밋되지 않음)
   ws forge [모듈…] [--json]      Git 호스트(GitHub/GitLab), 웹 주소, 리뷰 요청(PR/MR) 만드는 명령·템플릿 위치·보호 설정
+  ws forge --setup [--install]  호스트(GitHub/GitLab)에 맞게 준비: gh/glab 설치(--install: 공식 릴리스),
+                               로그인 확인, 리뷰 요청 템플릿, 저장소 보호·합치기 설정 점검 (읽기만)
+  ws forge [모듈…] --links [--base <ref>]
+                               바뀐 파일마다 커밋에 고정된 웹 링크 (리뷰 요청 개요에 붙이는 마크다운)
   ws drift [모듈…] [--merged] [--json]
                                기획·결정·계약과 어긋날 수 있는 변경 신호, 다른 브랜치와 겹침,
                                승인 후보 ([team], [approvals])
@@ -44,6 +48,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import shutil
 import subprocess
 import sys
 import tomllib
@@ -317,6 +322,27 @@ def cmd_decisions(ws: Workspace, only_open: bool) -> int:
     return 0
 
 
+def _missing_forge_cli(ws: Workspace) -> list[str]:
+    """세션 안내용: 저장소들의 호스트에 맞는 CLI(glab/gh)가 설치돼 있는지만 본다 (네트워크 없음)."""
+    from . import forge
+
+    try:
+        override = tomllib.loads((ws.root / MANIFEST).read_text(encoding="utf-8")).get("workspace", {}).get("host", "")
+    except (OSError, tomllib.TOMLDecodeError):
+        override = ""
+    kinds = set()
+    for repo in [ws.root] + [m.path for m in ws.modules if m.cloneable]:
+        if not (repo / ".git").exists():
+            continue
+        remote = subprocess.run(["git", "-C", str(repo), "remote", "get-url", "origin"],
+                                capture_output=True, text=True, check=False).stdout
+        host, _ = forge.web_url(remote)
+        kinds.add(forge.kind_of(host, override))
+    need = {"gitlab": "glab", "github": "gh"}
+    local = Path.home() / ".local" / "bin"
+    return sorted(c for k, c in need.items() if k in kinds and not shutil.which(c) and not (local / c).exists())
+
+
 def cmd_brief(ws: Workspace) -> int:
     lock = read_lock(ws)
     notes = []
@@ -351,6 +377,9 @@ def cmd_brief(ws: Workspace) -> int:
     if pending:
         print(f"대기 중 결정 {len(pending)}건: " + "; ".join(pending[:6]) + (" …" if len(pending) > 6 else ""))
     notes += [f"- {w}" for w in branch_warnings(ws, severe_only=True)]
+    missing = _missing_forge_cli(ws)
+    if missing:
+        print("리뷰 요청 CLI 없음: " + ", ".join(missing) + " — `ws forge --setup` (설치·로그인·저장소 설정 점검)")
     if notes:
         print("모듈 상태:")
         print("\n".join(notes))
@@ -613,6 +642,10 @@ def main(argv: list[str] | None = None) -> int:
     fg = sub.add_parser("forge")
     fg.add_argument("modules", nargs="*", help="생략하면 전부. 워크스페이스 저장소는 workspace")
     fg.add_argument("--json", action="store_true")
+    fg.add_argument("--links", action="store_true", help="바뀐 파일의 커밋 고정 링크 (개요용 마크다운)")
+    fg.add_argument("--base", default="", help="비교 기준 (기본: origin/<기본 브랜치>)")
+    fg.add_argument("--setup", action="store_true", help="호스트에 맞는 CLI·로그인·템플릿·저장소 설정 점검")
+    fg.add_argument("--install", action="store_true", help="--setup 과 함께: 없는 CLI 를 ~/.local/bin 에 설치")
     dr = sub.add_parser("drift")
     dr.add_argument("modules", nargs="*", help="생략하면 전부. 워크스페이스 저장소는 workspace")
     dr.add_argument("--merged", action="store_true", help="workspace.lock 이후 기본 브랜치에 합쳐진 변경")
@@ -729,7 +762,11 @@ def main(argv: list[str] | None = None) -> int:
             from . import forge
 
             data = tomllib.loads((ws.root / MANIFEST).read_text(encoding="utf-8"))
-            return forge.run(ws, a.modules, a.json, data)
+            if a.setup or a.install:
+                from . import forge_setup
+
+                return forge_setup.run(ws, a.modules, a.json, data, a.install)
+            return forge.run(ws, a.modules, a.json, data, a.links, a.base)
         case "drift":
             from . import drift
 

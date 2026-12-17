@@ -34,7 +34,7 @@ git+https://github.com/<org>/<repo>@v0.3.0#subdirectory=kit/collab
 | `bin/ws` | 플러그인이 켜지면 Claude Code 의 Bash 에서 `ws` 로 부른다. 플러그인 안의 `src/` 를 그대로 실행 |
 | `src/collab_ws/bootstrap.py` | `ws scan`(판단 없는 사실 수집), `ws init`(workspace.toml 초안 + 템플릿 + `./ws` 실행기, 있는 파일은 안 덮어씀) |
 | `src/collab_ws/drift.py` | `ws drift`: 기획·결정·계약과 어긋날 수 있는 변경 신호, 다른 브랜치와 겹침, 승인 후보. `--merged` 는 lock 이후 합쳐진 변경 |
-| `src/collab_ws/forge.py` | `ws forge`: 저장소별 호스트(GitHub/GitLab), 웹 주소, 리뷰 요청 생성·조회 명령, 템플릿 위치, 보호 설정 위치, CLI 로그인 여부 |
+| `src/collab_ws/forge.py` | `ws forge`: 저장소별 호스트(GitHub/GitLab), 웹 주소, 리뷰 요청 생성·조회 명령, 템플릿 위치, 보호 설정 위치, CLI 로그인 여부. `--links`: 바뀐 파일마다 커밋 고정 링크(리뷰 요청 개요용 마크다운) |
 | `src/collab_ws/guard.py` | PreToolUse 훅(`ws hook pre-tool-use`): 보호 브랜치 커밋·push·merge, `--force`, PR/MR 합치기(CLI·API)를 막는다. 워크스페이스 밖 저장소는 건드리지 않음 |
 | `agents/repo-analyst.md` | 저장소 하나 읽기 전용 분석(역할, 경계, 명시·암묵 결정, 충돌, 열린 질문). 모든 주장에 근거 |
 | `skills/adopt` | 새 프로젝트 / 진행 중인 프로젝트를 워크스페이스로: scan → 저장소별 분석(병렬) → 종합 → 초안 → 사람 검토 |
@@ -47,6 +47,7 @@ git+https://github.com/<org>/<repo>@v0.3.0#subdirectory=kit/collab
 | `src/collab_ws/join.py` | `ws add`(매니페스트에 incoming 으로 추가, 받기, `.collab/join-<이름>.md` 분석), `ws ready`(합류 준비 점검, `--promote`) |
 | `hooks/hooks.json` | SessionStart 에 `ws hook session-start`(요약), Bash 전에 `ws hook pre-tool-use`(브랜치 규칙) |
 | `src/collab_ws/work.py` | 업무 종류(code·design·doc), 링크 모듈(git 밖: Figma·Notion …), 검증 단계(`ws review`), 사용자 정의 변경 신호 |
+| `src/collab_ws/forge_setup.py` | `ws forge --setup [--install]`: 저장소 호스트에 맞춰 glab/gh 설치(공식 릴리스, 체크섬 확인, `~/.local/bin`)·로그인 확인·리뷰 요청 템플릿·저장소 보호와 합치기 설정 점검(읽기만). 로그인은 사람이 한다 |
 | `src/collab_ws/mcp_server.py` | `ws mcp`: 읽기 도구(brief, status, check, decisions, read, links, review_plan, drift, forge)를 MCP 서버로. 플러그인 `.mcp.json` 이 Claude Code 에 연결 |
 | `src/collab_ws/codex.py` | `ws codex install\|uninstall\|status`: 같은 스킬·훅·규칙을 Codex 사용자 범위에 설치 |
 | `src/collab_ws/templates/` | `workspace.toml`, `AGENTS.md`(원본, `CLAUDE.md` 는 `@AGENTS.md`), `status.md`, `decisions/`, `log/`, `gitignore`, `review_request.md`·`review_design.md`·`review_doc.md`(MR·PR 공용, 업무 종류별) |
@@ -65,7 +66,7 @@ claude plugin install collab@workspace-kit --scope user
 ```
 
 - **사용자 범위**로 설치한다. 모듈은 각자 git 저장소라, 워크스페이스 루트의 프로젝트 설정·스킬은 모듈 폴더에서 시작하면 읽히지 않는다. 루트 `CLAUDE.md` 만 상위 폴더 탐색으로 어디서든 읽힌다.
-- Claude 가 리뷰 요청을 만들게 하려면 호스트 CLI 로그인: GitLab `glab auth login [--hostname <사내 주소>]`, GitHub `gh auth login`. 없으면 Claude 가 링크와 채운 설명을 주고 사람이 브라우저에서 연다. Claude 는 저장된 git 자격증명이나 토큰으로 API 를 부르지 않는다.
+- Claude 가 리뷰 요청을 만들고 설명을 고치게 하려면 `ws forge --setup` 으로 준비한다. 저장소 호스트에 맞는 CLI(GitLab `glab`, GitHub `gh`)가 없으면 설치 방법을 보여 주고 `--install` 이면 공식 릴리스를 받아 `~/.local/bin` 에 둔다. 그다음 로그인은 직접: GitLab `glab auth login [--hostname <사내 주소>]`, GitHub `gh auth login`. 템플릿과 저장소 보호·합치기 설정도 같이 점검한다(읽기만). 없으면 Claude 가 링크와 채운 설명을 주고 사람이 브라우저에서 연다. Claude 는 저장된 git 자격증명이나 토큰으로 API 를 부르지 않는다.
 - 팀에 권하려면 `ws init --marketplace <위치>` 가 워크스페이스 `.claude/settings.json` 에 마켓플레이스와 플러그인을 적는다. 팀원이 폴더를 신뢰하면 마켓플레이스가 등록되지만 **설치는 자동이 아니다.** 각자 위 명령을 한 번 돌린다.
 - 키트 업데이트: 마켓플레이스 저장소에 새 버전을 올리면 `claude plugin update collab@workspace-kit` 로 받는다.
 
@@ -87,6 +88,7 @@ Claude 없이: `uvx --from '<kit>' collab-ws init . --kit '<kit>'` 으로 뼈대
 `/collab:sync`(하루 시작) → `/collab:start`(일 시작, `ws branch`) → 브랜치에서 작업 → `/collab:mr`(검증·기획 대비 변경·승인자·리뷰 요청) → 사람이 승인하고 합침 → `/collab:handoff`.
 
 - **기획·결정과 달라진 변경:** `ws drift` 신호를 보고 Claude 가 판단해, 워크스페이스의 같은 이름 브랜치에서 결정 기록·`status.md`·계약 문서를 고치고 모듈 리뷰 요청과 링크한다. Accepted 결정과 다르면 대체 결정이 먼저 합쳐져야 한다.
+- **개요(리뷰 요청 설명):** 개요만 읽고 판단할 수 있게 쓴다. 맨 위 `요약`(3~6줄: 무엇을 왜, 무엇이 달라지나, 리뷰어가 판단할 것), `바뀐 것` 에는 묶음별 요지와 `ws forge <모듈> --links` 출력(바뀐 파일마다 push 한 커밋에 고정된 링크와 제목, 전체 비교 링크)을 붙인다. 상세는 링크로 들어가 본다. 템플릿 자리표시는 남기지 않는다.
 - **승인자:** `workspace.toml` 의 `[team.members]`(호스트 사용자명·역할)와 `[[approvals.rules]]`(신호 → 역할)로 추천하고, 올리는 사람이 여러 명을 고른다. 리뷰어와 체크리스트로 남고, 모두 승인해야 합친다.
 
 ## GitHub 와 GitLab 차이 (키트가 알아서 고르는 것)

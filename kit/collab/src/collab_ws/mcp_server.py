@@ -45,8 +45,9 @@ TOOLS = [
     {"name": "drift", "description": "기획·결정·계약과 어긋날 수 있는 변경 신호, 겹치는 브랜치, 링크 모듈, 승인 후보",
      "inputSchema": {"type": "object", "properties": {"modules": _str_list, "merged": {
          "type": "boolean", "description": "lock 이후 합쳐진 변경"}}}},
-    {"name": "forge", "description": "저장소별 Git 호스트(GitHub/GitLab), 웹 주소, 리뷰 요청 명령, 템플릿 위치",
-     "inputSchema": {"type": "object", "properties": {"modules": _str_list}}},
+    {"name": "forge", "description": "저장소별 Git 호스트(GitHub/GitLab), 웹 주소, 리뷰 요청 명령, 템플릿 위치. "
+                                     "links=true 면 바뀐 파일의 커밋 고정 링크(리뷰 요청 개요용)",
+     "inputSchema": {"type": "object", "properties": {"modules": _str_list, "links": {"type": "boolean"}}}},
 ]
 for _t in TOOLS:
     _t["annotations"] = {"readOnlyHint": True, "openWorldHint": False}
@@ -107,7 +108,7 @@ def call(root: Path | None, name: str, args: dict) -> tuple[str, bool]:
         case "drift":
             return _cli(root, ["drift", *mods, "--json"] + (["--merged"] if args.get("merged") else []))
         case "forge":
-            return _cli(root, ["forge", *mods, "--json"])
+            return _cli(root, ["forge", *mods, "--json"] + (["--links"] if args.get("links") else []))
     return f"알 수 없는 도구: {name}", True
 
 
