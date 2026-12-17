@@ -56,11 +56,20 @@ Fix what the user agrees to on the same branch. This self-review is not an appro
 
 Fill the template from step 2 (`template.path` in the review repo, else `template.kit_fallback`; the filled body is always passed as the description, so the host's default template does not matter): issue, iteration goal, decision `WS-NNNN`, 기획·결정과 달라진 점 (step 4, with the workspace MR link), 승인 (step 5), linked MRs and merge order, what changed, verification commands and results, what was not verified, notes for the reviewer. Mark AI-written parts. Title: `<type>: <what> (#issue)` (+ `WS-NNNN`).
 
+The description is the overview: a reviewer must be able to judge the change from it alone and open details through links.
+
+- **요약** first: 3–6 lines that stand alone (what and why, what changes as a result, what the reviewer has to decide), linking the decisions and docs it relies on.
+- **바뀐 것**: a one- or two-line gist per group of changes, then the output of `ws forge <module> --links` (every changed file with a link pinned to the pushed commit, plus its title for Markdown files and the compare link). Push first so the links open; if `pushed` is false, push before writing them or regenerate after pushing. Cross-module work: one block per repository, and link the other MRs.
+- Link decisions, `status.md` sections and contract docs to their file at the same commit, not to the branch (branch links change after merge).
+- No placeholders left (`#`, `WS-NNNN`, `@사용자명`, empty checkboxes): write "없음" or why it was not done. Check boxes only with evidence.
+- After new commits, regenerate the links and update the description.
+
 ## 7. Open — only when the user asks
 
 - `git push -u origin <branch>` in each touched repository.
 - Create with the host CLI when `ws forge` says `cli_ready` — use its `create` command (GitLab: `glab mr create --draft … --reviewer u1,u2 --remove-source-branch --squash-before-merge`; GitHub: `gh pr create --draft --base <default> --body-file <file> --reviewer u1,u2`). Drop `--draft` if the user says it is ready. Write the description to a temp file in the scratchpad, not the repo.
-- CLI missing or not logged in: print `new_url` and the filled description to paste, and tell the user `glab auth login` / `gh auth login` lets Claude do it next time.
+- CLI missing or not logged in: run `ws forge --setup` and show what it reports. Offer `ws forge --setup --install` when the CLI is missing (official release, checksum-verified, into `~/.local/bin`). The login itself is the user's (`glab auth login --hostname <host>` / `gh auth login`, shown by setup; in Claude Code they can type it with a leading `!`); never ask for or handle tokens. Until then, print `new_url` and the filled description to paste.
+- Updating an existing MR's description (new commits, regenerated links): use the forge `update` command (`glab mr update <n> --description "$(cat <file>)"` / `gh pr edit <n> --body-file <file>`).
 - Required approvers, only if the user asks:
   - GitLab Premium+: an MR approval rule for the chosen users (`glab api --method POST projects/:id/merge_requests/<iid>/approval_rules -f name=chosen -f approvals_required=<n> -f 'user_ids[]=<id>'`, IDs from `glab api users?username=<u>`).
   - GitHub: per-PR named approvers cannot be enforced; branch protection enforces a count, and CODEOWNERS + "Require review from Code Owners" enforces owners by path. Propose a CODEOWNERS change (its own PR) if the same people should always approve some paths.

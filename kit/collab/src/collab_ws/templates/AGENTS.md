@@ -27,7 +27,7 @@ Requires git and Python ≥ 3.11 (stdlib only).
 ./ws check             # protected-branch work, branch names, stale branches
 ./ws guard             # local pre-commit/pre-push hooks in every repo
 ./ws drift [--merged]  # plan/decision/contract drift signals, approver candidates
-./ws forge             # GitHub or GitLab per repo: PR/MR commands, template path, protection settings
+./ws forge             # GitHub or GitLab per repo: PR/MR commands, template path, protection settings; --links: changed files pinned to the commit, for the MR overview; --setup [--install]: install/check glab or gh, login, templates, repo settings
 ./ws links             # git-outside modules (Figma, Notion …): links, the MCP server to read them with, owners; issue tracker
 ./ws review <module>   # checks for that module's kind of work (code: lint/test, design: design + a11y checklists, doc: doc review), template, approver candidates
 ./ws mcp               # the read commands above as an MCP server (stdio) for clients without a terminal; --print-config
@@ -39,7 +39,7 @@ Module commands are in each module's guide.
 
 At the start of a session, read the iteration goal and the rest of `status.md`, and the decisions that touch the modules you will change.
 
-Every change goes branch → review request (GitLab MR / GitHub PR; `ws forge` says which) → review + CI → main, in every repo including this one: `/collab:start` (issue, goal, decisions, `ws branch`) → commit on the branch → `/collab:mr` (checks from `ws review <module>`: lint/tests for code, checklists with evidence for design and docs; self-review, drift, approvers, matching template, draft on request) → a human reviewer approves and merges (squash). Self-review is never an approval. Branch names: `<type>/<issue>-<slug>`, same name in every module of one piece of work; merge provider before consumer for contract changes.
+Every change goes branch → review request (GitLab MR / GitHub PR; `ws forge` says which) → review + CI → main, in every repo including this one: `/collab:start` (issue, goal, decisions, `ws branch`) → commit on the branch → `/collab:mr` (checks from `ws review <module>`: lint/tests for code, checklists with evidence for design and docs; self-review, drift, approvers, matching template, draft on request) → a human reviewer approves and merges (squash). Self-review is never an approval. The review request's description is a standalone overview: a 요약 a reviewer can judge from, the gist per group of changes, and every changed file linked at the pushed commit (`ws forge <module> --links`); no template placeholders left. Branch names: `<type>/<issue>-<slug>`, same name in every module of one piece of work; merge provider before consumer for contract changes.
 
 | Kind | Place |
 |---|---|

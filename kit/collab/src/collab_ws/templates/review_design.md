@@ -1,6 +1,13 @@
 <!-- 디자인 리뷰 요청 템플릿 (GitLab MR / GitHub PR 공용). 결과물(Figma 등)은 git 밖에 있으므로 이 리뷰 요청은 워크스페이스 저장소에 올린다.
      ws init 이 .gitlab/merge_request_templates/Design.md 와 .github/PULL_REQUEST_TEMPLATE/design.md 로 복사한다. 검증 단계: `ws review <모듈>` -->
 
+<!-- 개요만 읽고 판단할 수 있게 쓴다. 상세는 파일 링크(커밋 고정, `ws forge <모듈> --links`)로 넘긴다.
+     자리표시(#, WS-NNNN, @사용자명, 빈 체크 칸)를 남기지 않는다: 해당 없으면 "없음", 하지 않았으면 이유. -->
+
+## 요약
+
+<!-- 3~6줄. 무엇을 왜 바꿨나, 그래서 무엇이 달라지나, 리뷰어가 판단할 것. 관련 결정·문서는 링크로. -->
+
 ## 무엇을, 왜
 
 - 이슈: #
