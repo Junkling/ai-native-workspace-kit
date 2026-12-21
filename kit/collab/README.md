@@ -23,7 +23,7 @@ git+https://github.com/<org>/<repo>@v0.3.0#subdirectory=kit/collab
 | Claude Code 플러그인 | 아래 "설치" | 스킬(`/collab:*`), 분석 에이전트, 시작 요약, 브랜치 규칙 훅. Claude 안에서는 `ws` 가 PATH 에 잡힌다 |
 
 - 새 프로젝트를 처음 만들 때: `uvx --from '<kit>' collab-ws init . --name <프로젝트> --kit '<kit>'` (또는 Claude 에서 `/collab:adopt`).
-- 버전 올리기: 키트 저장소에 태그(`v0.3.0`)를 붙이고, 프로젝트는 `workspace.toml` 의 `kit` 태그를 바꾸는 리뷰 요청을 올린다. `uv tool upgrade collab-ws` / 플러그인 `claude plugin update collab@workspace-kit`.
+- 버전 올리기: `src/collab_ws/__init__.py` 의 `__version__` 과 `.claude-plugin/plugin.json` 의 `version` 을 **같은 값으로 함께** 올리고(테스트 `tests/test_version.py` 가 확인), 키트 저장소에 태그(`v<버전>`)를 붙인다. 프로젝트는 `workspace.toml` 의 `kit` 태그를 바꾸는 리뷰 요청을 올린다. `uv tool upgrade collab-ws` / 플러그인 `claude plugin update collab@workspace-kit`. 플러그인 버전을 올리지 않으면 `claude plugin update` 가 "이미 최신" 으로 보고 새 스킬을 받지 않는다.
 - 실행기와 플러그인 `bin/ws` 는 Python 3.11+ 를 스스로 찾고(macOS 기본 3.9 회피), 없으면 uv 로 받아 실행한다.
 
 ## 들어 있는 것
